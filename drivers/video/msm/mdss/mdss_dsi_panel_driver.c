@@ -1989,11 +1989,17 @@ int mdss_dsi_panel_disp_en(struct mdss_panel_data *pdata, int enable)
 	if (ctrl_pdata->panel_bias_vreg) {
 		pr_debug("%s: panel bias vreg. ndx = %d\n",
 		       __func__, ctrl_pdata->ndx);
-		if (spec_pdata->vreg_ctrl(ctrl_pdata, enable)) {
-			pr_err("Unable to configure bias vreg\n");
+		if (enable && ctrl_pdata->bias_pre_enabled) {
+			pr_err("@@@@ panel power on @@@@\n");
 		} else {
-			pr_err("@@@@ panel power %s @@@@\n",
+			if (spec_pdata->vreg_ctrl(ctrl_pdata, enable)) {
+				pr_err("Unable to configure bias vreg\n");
+			} else {
+				pr_err("@@@@ panel power %s @@@@\n",
 						(enable) ? "on":"off");
+			}
+			if (!enable)
+				ctrl_pdata->bias_pre_enabled = false;
 		}
 	}
 	if (pw_seq->disp_en_post)

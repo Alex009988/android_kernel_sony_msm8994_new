@@ -456,6 +456,28 @@ static int mdss_dsi_panel_power_on(struct mdss_panel_data *pdata)
 					(spec_pdata->down_period - kt) *
 					1000 + 100);
 		}
+
+		/*
+		 * Bring up the panel bias (LAB/IBB) before the panel logic
+		 * rails. IBB may fail to start once the panel is already
+		 * powered, which leaves the display black with the backlight
+		 * on. The matching disable happens in
+		 * mdss_dsi_panel_disp_en(pdata, 0).
+		 */
+		if (ctrl_pdata->panel_bias_vreg) {
+			if (ctrl_pdata->bias_pre_enabled) {
+				spec_pdata->vreg_ctrl(ctrl_pdata, 0);
+				ctrl_pdata->bias_pre_enabled = false;
+			}
+			ret = spec_pdata->vreg_ctrl(ctrl_pdata, 1);
+			if (ret) {
+				pr_err("%s: failed to pre-enable panel bias rc=%d\n",
+						__func__, ret);
+				goto error;
+			}
+			ctrl_pdata->bias_pre_enabled = true;
+		}
+
 		for (i = 0; i < DSI_MAX_PM; i++) {
 			/*
 			 * Core power module will be enabled when the
@@ -499,6 +521,10 @@ static int mdss_dsi_panel_power_on(struct mdss_panel_data *pdata)
 
 error_enable:
 	if (ret) {
+		if (ctrl_pdata->bias_pre_enabled) {
+			spec_pdata->vreg_ctrl(ctrl_pdata, 0);
+			ctrl_pdata->bias_pre_enabled = false;
+		}
 		for (; i >= 0; i--)
 			msm_dss_enable_vreg(
 				ctrl_pdata->power_data[i].vreg_config,
